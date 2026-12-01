@@ -41,9 +41,7 @@ function [opt, cost, iters, theta_history] = conjugate_gradient(X, y, theta0, th
 
     % Ridge objective function
     error = X*theta-y;
-    cost = (1/(2*N))*(error'*error) ...
-           + (lambda/2)*(theta'*theta);
-
+    cost = (1/(2*N))*(error'*error) + (lambda/2)*(theta'*theta);
     iters = i;
 
 end
