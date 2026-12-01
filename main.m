@@ -220,33 +220,67 @@ sgtitle('Convergence Comparison');
 %% 12. Actual vs Predicted Values
 
 figure;
-scatter(y_test,y_test_pred,10,'filled');
-hold on;
 
+subplot(1,2,1);
+scatter(y_test,y_test_pred_fixed,10,'filled');
+hold on;
 lims = [min(y_test),max(y_test)];
 plot(lims,lims,'r--','LineWidth',1.5);
-
 xlabel('Actual Critical Temperature');
 ylabel('Predicted Critical Temperature');
-title('Actual vs Predicted (Test Dataset)');
-legend('Predictions','Ideal Prediction','Location','best');
+title('Fixed Step-Size');
 grid on;
+
+subplot(1,2,2);
+scatter(y_test,y_test_pred_armijo,10,'filled');
+hold on;
+plot(lims,lims,'r--','LineWidth',1.5);
+xlabel('Actual Critical Temperature');
+ylabel('Predicted Critical Temperature');
+title('Armijo Backtracking');
+grid on;
+
+sgtitle('Actual vs Predicted (Test Dataset)');
 
 %% 13. Residual Analysis
 
-residuals = y_test-y_test_pred;
+residuals_fixed = y_test-y_test_pred_fixed;
+residuals_armijo = y_test-y_test_pred_armijo;
 
 figure;
-histogram(residuals,50);
+
+subplot(1,2,1);
+histogram(residuals_fixed,50);
 xlabel('Residual');
 ylabel('Frequency');
-title('Test Residual Distribution');
+title('Fixed Step-Size');
 grid on;
 
+subplot(1,2,2);
+histogram(residuals_armijo,50);
+xlabel('Residual');
+ylabel('Frequency');
+title('Armijo Backtracking');
+grid on;
+
+sgtitle('Test Residual Distributions');
+
 figure;
-scatter(y_test_pred,residuals,10,'filled');
+
+subplot(1,2,1);
+scatter(y_test_pred_fixed,residuals_fixed,10,'filled');
 yline(0,'r--');
 xlabel('Predicted Critical Temperature');
 ylabel('Residual');
-title('Residuals vs Predicted Values');
+title('Fixed Step-Size');
 grid on;
+
+subplot(1,2,2);
+scatter(y_test_pred_armijo,residuals_armijo,10,'filled');
+yline(0,'r--');
+xlabel('Predicted Critical Temperature');
+ylabel('Residual');
+title('Armijo Backtracking');
+grid on;
+
+sgtitle('Residuals vs Predicted Values');

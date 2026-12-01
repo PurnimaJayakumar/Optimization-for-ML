@@ -3,9 +3,6 @@ function [opt, cost, iters, theta_history, cost_history] = gd_fixed(X, y, theta0
 Ridge_Cost = @(X, y, N, lambda, theta) ...
     1/(2*N)*(X*theta-y)'*(X*theta-y) + lambda/2*(theta(2:end)'*theta(2:end));
 
-H = @(X, y, N, lambda, theta) ...
-    1/N*X'*X + lambda*eye(size(X'*X));
-
 Ridge_Grad = @(X, y, N, lambda, theta) ...
     1/N*X'*(X*theta-y) + lambda*[0; theta(2:end)];
 
@@ -26,6 +23,15 @@ for i = 1:10000
 
     theta_history(:,end+1) = theta;
     cost_history(end+1) = Ridge_Cost(X,y,N,lambda,theta);
+
+    % Check cost reduction over the past 100 iterations
+    if length(cost_history) >= 101
+        cost_reduction = cost_history(end-100) - cost_history(end);
+
+        if cost_reduction < 1
+            break
+        end
+    end
 
 end
 
