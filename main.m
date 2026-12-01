@@ -109,7 +109,7 @@ fprintf('Number of highly correlated pairs: %d\n', ...
 %% 6. Matrix Rank and Condition Number
 
 % Calculate Hessian of unregularized least squares
-H = (X_train' * X_train)/size(X_train,1);
+H_unreg = (X_train' * X_train)/size(X_train,1);
 
 % Matrix rank
 matrixRank = rank(X_train);
@@ -119,12 +119,30 @@ fprintf('Matrix rank: %d\n',matrixRank);
 fprintf('Rank deficiency: %d\n',d-matrixRank);
 
 % Condition number
-conditionNumber = cond(H);
+conditionNumber = cond(H_unreg);
 
 fprintf('Condition number: %.4e\n',conditionNumber);
 
+%% 7. Model Training
 
-%% 7. Ridge Regularization Parameter Selection - Validation RMSE
+X_train_gd = [ones(size(X_train,1),1), X_train];
+X_val_gd   = [ones(size(X_val,1),1), X_val];
+X_test_gd  = [ones(size(X_test,1),1), X_test];
+
+theta0 = zeros(size(X_train_gd,2),1);
+
+N_train = size(X_train_gd,1);
+
+Ridge_Cost = @(X,y,N,lambda,theta) ...
+    1/(2*N)*(X*theta-y)'*(X*theta-y) ...
+    + lambda/2*(theta(2:end)'*theta(2:end));
+H = @(X,y,N,lambda,theta) ...
+    1/N*X'*X + lambda*diag([0;ones(size(X,2)-1,1)]);
+Ridge_Grad = @(X,y,N,lambda,theta) ...
+    1/N*X'*(X*theta-y) + lambda*[0;theta(2:end)];
+
+
+%% 8. Ridge Regularization Parameter Selection - Validation RMSE
 
 lambda_values = [1e-2, 1e-1, 1, 10];
 
@@ -132,18 +150,14 @@ nLambda = length(lambda_values);
 
 validation_RMSE = zeros(nLambda,1);
 
-% Regularization matrix (intercept is not regularized)
-P = eye(size(X_train_gd,2));
-P(1,1) = 0;
-
 for i = 1:nLambda
 
     lambda_test = lambda_values(i);
 
-    % Closed-form optimal theta for this lambda
-    theta_star = (X_train_gd'*X_train_gd + ...
-    N_train*lambda*eye(size(X_train_gd,2))) \ ...
-    (X_train_gd'*y_train);
+    % Closed-form solution for current lambda
+    theta_star_lambda = ...
+        H(X_train_gd,y_train,N_train,lambda_test,theta0) ...
+        \ (X_train_gd'*y_train/N_train);
 
     % Validation predictions
     y_val_pred_lambda = X_val_gd*theta_star_lambda;
@@ -154,7 +168,6 @@ for i = 1:nLambda
 
 end
 
-% Display lambda selection results
 Lambda_Results = table(lambda_values',validation_RMSE, ...
     'VariableNames',{'Lambda','Validation_RMSE'});
 
@@ -173,21 +186,16 @@ fprintf('Minimum validation RMSE: %.6f\n', ...
 lambda = best_lambda;
 
 
-%% 8. Closed-Form Optimal Ridge Regression Solution
-
-N_train = size(X_train_gd,1);
+%% 9. Closed-Form
 
 % Closed-form optimal theta
 theta_star = ...
-    (X_train_gd'*X_train_gd + N_train*lambda*P) \ ...
-    (X_train_gd'*y_train);
+    H(X_train_gd,y_train,N_train,lambda,theta0) ...
+    \ (X_train_gd'*y_train/N_train);
 
 % Optimal ridge cost
-f_star = (1/(2*N_train))* ...
-    norm(X_train_gd*theta_star-y_train)^2 ...
-    + (lambda/2)*norm(theta_star(2:end))^2;
+f_star = Ridge_Cost(X_train_gd,y_train,N_train,lambda,theta_star);
 
-% Display optimal solution
 fprintf('\n========== CLOSED-FORM OPTIMAL SOLUTION ==========\n');
 
 fprintf('Selected lambda: %.6g\n',lambda);
@@ -196,7 +204,8 @@ fprintf('Optimal cost f*: %.10f\n',f_star);
 disp('Optimal theta:')
 disp(theta_star)
 
-%% 8. Final Optimizer Training
+
+%% 10. Final Optimizer Training
 alpha = 0.01;
 % Fixed Step GD
 theta_history_fixed = theta0;
@@ -247,7 +256,7 @@ tic
     lbfgs(X_train_gd,y_train,theta0,theta_history_lbfgs,lambda);
 time_lbfgs = toc;
 
-%% 9. Predictions
+%% 11. Predictions
 
 y_train_pred_fixed = X_train_gd*theta_fixed;
 y_val_pred_fixed   = X_val_gd*theta_fixed;
@@ -280,10 +289,10 @@ y_test_pred_lbfgs = X_test_gd*theta_lbfgs;
 
 
 
-%% 10. Optimizer Comparison - Cost Difference from Optimum
+%% 12. Optimizer Comparison - Cost Difference from Optimum
 
 % Ridge Hessian
-H = (X_train_gd'*X_train_gd)/N_train + lambda*P;
+H_ridge = H(X_train_gd,y_train,N_train,lambda,theta_star);
 
 % Optimizer names
 Optimizer = {'Fixed Step GD'; 'Armijo GD'; 'Conjugate Gradient'; ...
@@ -303,19 +312,15 @@ training_times = [time_fixed; time_armijo; time_cg; time_wolfe; ...
 cost_gaps = zeros(7,1);
 gradient_norms = zeros(7,1);
 
-Ridge_Grad = @(theta) ...
-    (1/N_train)*X_train_gd'*(X_train_gd*theta-y_train) ...
-    + lambda*P*theta;
-
 for i = 1:7
 
     theta_difference = theta_all(:,i)-theta_star;
 
     % Exact difference between optimizer cost and optimal cost
-    cost_gaps(i) = 0.5*theta_difference'*H*theta_difference;
+    cost_gaps(i) = 0.5*theta_difference'*H_ridge*theta_difference;
 
     % Gradient norm at final optimizer solution
-    gradient_norms(i) = norm(Ridge_Grad(theta_all(:,i)));
+    gradient_norms(i) = norm(Ridge_Grad(X_train_gd,y_train,N_train,lambda,theta_all(:,i)));
 
 end
 
@@ -330,46 +335,46 @@ fprintf('Closed-form optimal cost f*: %.10f\n\n',f_star);
 disp(Optimizer_Results)
 
 
-%% 11. Cost Convergence Comparison
+%% 13. Cost Convergence Comparison
 
 figure
 
-subplot(2,3,1)
+subplot(3,3,1)
 plot(cost_history_fixed-f_star,'LineWidth',1.5)
 title('Fixed Step GD')
 xlabel('Iteration')
 ylabel('Cost')
 grid on
 
-subplot(2,3,2)
+subplot(3,3,2)
 plot(cost_history_armijo-f_star,'LineWidth',1.5)
 title('Armijo GD')
 xlabel('Iteration')
 ylabel('Cost')
 grid on
 
-subplot(2,3,3)
+subplot(3,3,3)
 plot(cost_history_cg-f_star,'LineWidth',1.5)
 title('Conjugate Gradient')
 xlabel('Iteration')
 ylabel('Cost')
 grid on
 
-subplot(2,3,4)
+subplot(3,3,4)
 plot(cost_history_wolfe-f_star,'LineWidth',1.5)
 title('Wolfe GD')
 xlabel('Iteration')
 ylabel('Cost')
 grid on
 
-subplot(2,3,5)
+subplot(3,3,5)
 plot(cost_history_bfgs-f_star,'LineWidth',1.5)
 title('BFGS')
 xlabel('Iteration')
 ylabel('Cost')
 grid on
 
-subplot(2,3,6)
+subplot(3,3,6)
 plot(cost_history_lbfgs-f_star,'LineWidth',1.5)
 title('L-BFGS')
 xlabel('Iteration')
@@ -386,13 +391,13 @@ grid on
 figure
 
 predictions = {y_test_pred_fixed,y_test_pred_armijo,y_test_pred_cg, ...
-    y_test_pred_wolfe,y_test_pred_bfgs,y_test_pred_lbfgs};
+    y_test_pred_wolfe,y_test_pred_newton,y_test_pred_bfgs,y_test_pred_lbfgs};
 
 titles = {'Fixed Step GD','Armijo GD','Conjugate Gradient', ...
-    'Wolfe GD','BFGS','L-BFGS'};
+    'Wolfe GD','Newton','BFGS','L-BFGS'};
 
-for k = 1:6
-    subplot(2,3,k)
+for k = 1:7
+    subplot(3,3,k)
     scatter(y_test,predictions{k},10,'filled')
     hold on
     plot([min(y_test) max(y_test)], ...
@@ -407,13 +412,14 @@ residuals = {y_test-y_test_pred_fixed, ...
     y_test-y_test_pred_armijo, ...
     y_test-y_test_pred_cg, ...
     y_test-y_test_pred_wolfe, ...
+    y_test-y_test_pred_newton, ...
     y_test-y_test_pred_bfgs, ...
     y_test-y_test_pred_lbfgs};
 
 figure
 
-for k = 1:6
-    subplot(2,3,k)
+for k = 1:7
+    subplot(3,3,k)
     histogram(residuals{k},30)
     xlabel('Residual')
     ylabel('Frequency')
@@ -422,7 +428,7 @@ for k = 1:6
 end
 
 
-%% 12. Testing Time Comparison
+%% 14. Testing Time Comparison
 
 % Test-set prediction times
 test_time = zeros(7,1);
@@ -442,7 +448,7 @@ disp('========== TESTING TIME COMPARISON ==========')
 disp(Testing_Results)
 
 
-%% 13. Actual vs Predicted Values
+%% 15. Actual vs Predicted Values
 
 predictions = {y_test_pred_fixed, ...
     y_test_pred_armijo, ...
@@ -479,5 +485,4 @@ for k = 1:7
 
 end
 
-sgtitle('Actual vs Predicted Critical Temperature')
-
+sgtitle('Actual vs Predicted Critical Temperature')res
