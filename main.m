@@ -123,7 +123,7 @@ conditionNumber = cond(H);
 
 fprintf('Condition number: %.4e\n',conditionNumber);
 
-%% 7. Model Training using Fixed Step-Size Gradient Descent
+%% 7. Model Training
 
 % Add intercept column
 X_train_gd = [ones(size(X_train,1),1), X_train];
@@ -136,59 +136,86 @@ theta0 = zeros(size(X_train_gd,2),1);
 % Hyperparameters
 lambda = 0.01;
 alpha = 0.01;
-theta_history = theta0;
 
-% Train model
-[theta_opt, train_cost, iters, theta_history] = gd_armijobacktrack(X_train_gd, y_train, theta0, theta_history, lambda);
+%% Fixed Step-Size Gradient Descent
 
+theta_history_fixed = theta0;
+
+[theta_fixed, cost_fixed, iters_fixed, ...
+    theta_history_fixed, cost_history_fixed] = ...
+    gd_fixed(X_train_gd, y_train, theta0, alpha, ...
+    theta_history_fixed, lambda);
+
+%% Armijo Backtracking Gradient Descent
+
+theta_history_armijo = theta0;
+
+[theta_armijo, cost_armijo, iters_armijo, ...
+    theta_history_armijo, cost_history_armijo] = ...
+    gd_armijobacktrack(X_train_gd, y_train, theta0, ...
+    theta_history_armijo, lambda);
 %% 8. Predictions
 
-y_train_pred = X_train_gd * theta_opt;
-y_val_pred   = X_val_gd * theta_opt;
-y_test_pred  = X_test_gd * theta_opt;
+% Fixed step-size model
+y_train_pred_fixed = X_train_gd * theta_fixed;
+y_val_pred_fixed   = X_val_gd * theta_fixed;
+y_test_pred_fixed  = X_test_gd * theta_fixed;
+
+% Armijo model
+y_train_pred_armijo = X_train_gd * theta_armijo;
+y_val_pred_armijo   = X_val_gd * theta_armijo;
+y_test_pred_armijo  = X_test_gd * theta_armijo;
 
 %% 9. Performance Evaluation (RMSE)
 
 RMSE = @(y,yp) sqrt(mean((y-yp).^2));
 
-train_RMSE = RMSE(y_train,y_train_pred);
-val_RMSE   = RMSE(y_val,y_val_pred);
-test_RMSE  = RMSE(y_test,y_test_pred);
+Results = table( ...
+    [RMSE(y_train,y_train_pred_fixed); RMSE(y_val,y_val_pred_fixed); RMSE(y_test,y_test_pred_fixed)], ...
+    [RMSE(y_train,y_train_pred_armijo); RMSE(y_val,y_val_pred_armijo); RMSE(y_test,y_test_pred_armijo)], ...
+    'VariableNames',{'FixedStep','Armijo'}, ...
+    'RowNames',{'Training','Validation','Testing'});
+
+disp(Results);
 
 %% 10. Display Results
 
 fprintf('\n========== MODEL TRAINING RESULTS ==========\n');
 
-fprintf('\nIterations: %d\n',iters);
-fprintf('Final Training Cost: %.6f\n',train_cost);
+fprintf('\nFixed Step-Size Gradient Descent:\n');
+fprintf('Iterations: %d\n',iters_fixed);
+fprintf('Final Training Cost: %.6f\n',cost_fixed);
+
+fprintf('\nArmijo Backtracking Gradient Descent:\n');
+fprintf('Iterations: %d\n',iters_armijo);
+fprintf('Final Training Cost: %.6f\n',cost_armijo);
 
 fprintf('\nOptimal Parameters:\n');
-disp(theta_opt);
+disp(table(theta_fixed,theta_armijo, ...
+    'VariableNames',{'FixedStep','Armijo'}));
 
 fprintf('\n========== PERFORMANCE METRICS ==========\n');
-
-Results = table( ...
-    [train_RMSE; val_RMSE; test_RMSE], ...
-    'VariableNames',{'RMSE'}, ...
-    'RowNames',{'Training','Validation','Testing'});
-
 disp(Results);
 
-%% 11. Cost Convergence Plot
-
-cost_history = zeros(1,size(theta_history,2));
-
-for k = 1:size(theta_history,2) cost_history(k) = 1/(2*length(y_train))* ...
-        sum((X_train_gd*theta_history(:,k)-y_train).^2) + ...
-        lambda/2*(theta_history(:,k)'*theta_history(:,k));
-end
+%% 11. Cost Convergence Comparison
 
 figure;
-plot(0:length(cost_history)-1,cost_history,'LineWidth',1.5);
+
+subplot(1,2,1);
+plot(0:length(cost_history_fixed)-1, cost_history_fixed, 'LineWidth', 1.5);
 xlabel('Iteration');
 ylabel('Ridge Cost');
-title('Gradient Descent Convergence');
+title('Fixed Step-Size Gradient Descent');
 grid on;
+
+subplot(1,2,2);
+plot(0:length(cost_history_armijo)-1, cost_history_armijo, 'LineWidth', 1.5);
+xlabel('Iteration');
+ylabel('Ridge Cost');
+title('Armijo Backtracking Gradient Descent');
+grid on;
+
+sgtitle('Convergence Comparison');
 
 %% 12. Actual vs Predicted Values
 
