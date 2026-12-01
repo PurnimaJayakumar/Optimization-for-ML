@@ -1,10 +1,11 @@
 function alpha = wolfe(X, y, N, lambda, theta, grad)
 
 Ridge_Cost = @(theta) ...
-    1/(2*N)*(X*theta-y)'*(X*theta-y) + lambda/2*theta'*theta;
+    1/(2*N)*(X*theta-y)'*(X*theta-y) ...
+    + lambda/2*(theta(2:end)'*theta(2:end));
 
 Ridge_Grad = @(theta) ...
-    1/N*X'*(X*theta-y) + lambda*theta;
+    1/N*X'*(X*theta-y) + lambda*[0; theta(2:end)];
 
 c1 = 1e-4;
 c2 = 0.9;
