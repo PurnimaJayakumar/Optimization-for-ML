@@ -165,6 +165,26 @@ theta_history_wolfe = theta0;
     theta_history_wolfe, cost_history_wolfe] = ...
     gd_wolfe(X_train_gd,y_train,theta0, ...
     theta_history_wolfe,lambda);
+
+% Newton's Method
+theta_history_newton = theta0;
+alpha_newton = 1;
+
+[theta_newton, cost_newton, iters_newton, theta_history_newton, cost_history_newton] = ...
+    newton(X_train_gd,y_train,theta0,alpha_newton,theta_history_newton,lambda);
+
+% BFGS
+theta_history_bfgs = theta0;
+alpha_quasi_newton = 1;
+
+[theta_bfgs, cost_bfgs, iters_bfgs, theta_history_bfgs, cost_history_bfgs] = ...
+    bfgs(X_train_gd,y_train,theta0,alpha_quasi_newton,theta_history_bfgs,lambda);
+
+% L-BFGS
+theta_history_lbfgs = theta0;
+
+[theta_lbfgs, cost_lbfgs, iters_lbfgs, theta_history_lbfgs, cost_history_lbfgs] = ...
+    lbfgs(X_train_gd,y_train,theta0,alpha_quasi_newton,theta_history_lbfgs,lambda);
 %% 8. Predictions
 
 y_train_pred_fixed = X_train_gd*theta_fixed;
@@ -183,6 +203,17 @@ y_train_pred_wolfe = X_train_gd*theta_wolfe;
 y_val_pred_wolfe   = X_val_gd*theta_wolfe;
 y_test_pred_wolfe  = X_test_gd*theta_wolfe;
 
+y_train_pred_newton = X_train_gd*theta_newton;
+y_val_pred_newton = X_val_gd*theta_newton;
+y_test_pred_newton = X_test_gd*theta_newton;
+
+y_train_pred_bfgs = X_train_gd*theta_bfgs;
+y_val_pred_bfgs = X_val_gd*theta_bfgs;
+y_test_pred_bfgs = X_test_gd*theta_bfgs;
+
+y_train_pred_lbfgs = X_train_gd*theta_lbfgs;
+y_val_pred_lbfgs = X_val_gd*theta_lbfgs;
+y_test_pred_lbfgs = X_test_gd*theta_lbfgs;
 %% 9. Performance Evaluation
 RMSE = @(y_actual,y_pred) sqrt(mean((y_actual-y_pred).^2));
 
@@ -191,18 +222,33 @@ RMSE_Table = table( ...
     [RMSE(y_train,y_train_pred_armijo); RMSE(y_val,y_val_pred_armijo); RMSE(y_test,y_test_pred_armijo)], ...
     [RMSE(y_train,y_train_pred_cg); RMSE(y_val,y_val_pred_cg); RMSE(y_test,y_test_pred_cg)], ...
     [RMSE(y_train,y_train_pred_wolfe); RMSE(y_val,y_val_pred_wolfe); RMSE(y_test,y_test_pred_wolfe)], ...
-    'VariableNames',{'FixedStep','Armijo','ConjugateGradient','Wolfe'}, ...
+    [RMSE(y_train,y_train_pred_newton); RMSE(y_val,y_val_pred_newton); RMSE(y_test,y_test_pred_newton)], ...
+    [RMSE(y_train,y_train_pred_bfgs); RMSE(y_val,y_val_pred_bfgs); RMSE(y_test,y_test_pred_bfgs)], ...
+    [RMSE(y_train,y_train_pred_lbfgs); RMSE(y_val,y_val_pred_lbfgs); RMSE(y_test,y_test_pred_lbfgs)], ...
+    'VariableNames',{'FixedStep','Armijo','ConjugateGradient','Wolfe','Newton','BFGS','LBFGS'}, ...
     'RowNames',{'Training','Validation','Testing'});
 
-disp('RMSE Comparison:')
 disp(RMSE_Table)
+
 Results = table( ...
     [RMSE(y_train,y_train_pred_fixed); RMSE(y_val,y_val_pred_fixed); RMSE(y_test,y_test_pred_fixed)], ...
     [RMSE(y_train,y_train_pred_armijo); RMSE(y_val,y_val_pred_armijo); RMSE(y_test,y_test_pred_armijo)], ...
     [RMSE(y_train,y_train_pred_cg); RMSE(y_val,y_val_pred_cg); RMSE(y_test,y_test_pred_cg)], ...
     [RMSE(y_train,y_train_pred_wolfe); RMSE(y_val,y_val_pred_wolfe); RMSE(y_test,y_test_pred_wolfe)], ...
-    'VariableNames',{'FixedStep','Armijo','ConjugateGradient','Wolfe'}, ...
+    [RMSE(y_train,y_train_pred_newton); RMSE(y_val,y_val_pred_newton); RMSE(y_test,y_test_pred_newton)], ...
+    [RMSE(y_train,y_train_pred_bfgs); RMSE(y_val,y_val_pred_bfgs); RMSE(y_test,y_test_pred_bfgs)], ...
+    [RMSE(y_train,y_train_pred_lbfgs); RMSE(y_val,y_val_pred_lbfgs); RMSE(y_test,y_test_pred_lbfgs)], ...
+    'VariableNames',{'FixedStep','Armijo','ConjugateGradient','Wolfe','Newton','BFGS','LBFGS'}, ...
     'RowNames',{'Training','Validation','Testing'});
+
+disp('========== PERFORMANCE METRICS ==========')
+disp(Results)
+
+disp('========== PERFORMANCE METRICS ==========')
+disp(Results);
+
+disp('RMSE Comparison:')
+disp(RMSE_Table)
 
 %% 10. Display Results
 
@@ -224,111 +270,175 @@ fprintf('\nWolfe Line Search:\n');
 fprintf('Iterations: %d\n',iters_wolfe);
 fprintf('Final Training Cost: %.6f\n',cost_wolfe);
 
+fprintf('\nNewton Method:\n');
+fprintf('Iterations: %d\n',iters_newton);
+fprintf('Final Training Cost: %.6f\n',cost_newton);
+
+fprintf('\nBFGS:\n');
+fprintf('Iterations: %d\n',iters_bfgs);
+fprintf('Final Training Cost: %.6f\n',cost_bfgs);
+
+fprintf('\nL-BFGS:\n');
+fprintf('Iterations: %d\n',iters_lbfgs);
+fprintf('Final Training Cost: %.6f\n',cost_lbfgs);
+
 fprintf('\n========== PERFORMANCE METRICS ==========\n');
 disp(Results);
 
 %% 11. Cost Convergence Comparison
 
-figure;
+figure
 
-subplot(2,2,1);
-plot(0:length(cost_history_fixed)-1,cost_history_fixed,'LineWidth',1.5);
-title('Fixed Step-Size');
-xlabel('Iteration');
-ylabel('Ridge Cost');
-grid on;
+subplot(2,3,1)
+plot(cost_history_fixed,'LineWidth',1.5)
+title('Fixed Step GD')
+xlabel('Iteration')
+ylabel('Cost')
+grid on
 
-subplot(2,2,2);
-plot(0:length(cost_history_armijo)-1,cost_history_armijo,'LineWidth',1.5);
-title('Armijo Backtracking');
-xlabel('Iteration');
-ylabel('Ridge Cost');
-grid on;
+subplot(2,3,2)
+plot(cost_history_armijo,'LineWidth',1.5)
+title('Armijo GD')
+xlabel('Iteration')
+ylabel('Cost')
+grid on
 
-subplot(2,2,3);
-plot(0:length(cost_history_cg)-1,cost_history_cg,'LineWidth',1.5);
-title('Conjugate Gradient');
-xlabel('Iteration');
-ylabel('Ridge Cost');
-grid on;
+subplot(2,3,3)
+plot(cost_history_cg,'LineWidth',1.5)
+title('Conjugate Gradient')
+xlabel('Iteration')
+ylabel('Cost')
+grid on
 
-subplot(2,2,4);
-plot(0:length(cost_history_wolfe)-1,cost_history_wolfe,'LineWidth',1.5);
-title('Wolfe Line Search');
-xlabel('Iteration');
-ylabel('Ridge Cost');
-grid on;
+subplot(2,3,4)
+plot(cost_history_wolfe,'LineWidth',1.5)
+title('Wolfe GD')
+xlabel('Iteration')
+ylabel('Cost')
+grid on
 
-sgtitle('Convergence Comparison of Optimization Algorithms');
+subplot(2,3,5)
+plot(cost_history_bfgs,'LineWidth',1.5)
+title('BFGS')
+xlabel('Iteration')
+ylabel('Cost')
+grid on
+
+subplot(2,3,6)
+plot(cost_history_lbfgs,'LineWidth',1.5)
+title('L-BFGS')
+xlabel('Iteration')
+ylabel('Cost')
+grid on
+
+subplot(3,3,7)
+plot(cost_history_newton,'LineWidth',1.5)
+title('Newton Method')
+xlabel('Iteration')
+ylabel('Cost')
+grid on
 
 figure
 
-subplot(2,2,1)
-scatter(y_test,y_test_pred_fixed,10,'filled')
-hold on
-plot([min(y_test) max(y_test)],[min(y_test) max(y_test)],'r--')
-xlabel('Actual Critical Temperature')
-ylabel('Predicted Critical Temperature')
-title('Fixed Step GD')
-grid on
+predictions = {y_test_pred_fixed,y_test_pred_armijo,y_test_pred_cg, ...
+    y_test_pred_wolfe,y_test_pred_bfgs,y_test_pred_lbfgs};
 
-subplot(2,2,2)
-scatter(y_test,y_test_pred_armijo,10,'filled')
-hold on
-plot([min(y_test) max(y_test)],[min(y_test) max(y_test)],'r--')
-xlabel('Actual Critical Temperature')
-ylabel('Predicted Critical Temperature')
-title('Armijo Backtracking GD')
-grid on
+titles = {'Fixed Step GD','Armijo GD','Conjugate Gradient', ...
+    'Wolfe GD','BFGS','L-BFGS'};
 
-subplot(2,2,3)
-scatter(y_test,y_test_pred_cg,10,'filled')
-hold on
-plot([min(y_test) max(y_test)],[min(y_test) max(y_test)],'r--')
-xlabel('Actual Critical Temperature')
-ylabel('Predicted Critical Temperature')
-title('Conjugate Gradient')
-grid on
+for k = 1:6
+    subplot(2,3,k)
+    scatter(y_test,predictions{k},10,'filled')
+    hold on
+    plot([min(y_test) max(y_test)], ...
+        [min(y_test) max(y_test)],'r--')
+    xlabel('Actual Critical Temperature')
+    ylabel('Predicted Critical Temperature')
+    title(titles{k})
+    grid on
+end
 
-subplot(2,2,4)
-scatter(y_test,y_test_pred_wolfe,10,'filled')
-hold on
-plot([min(y_test) max(y_test)],[min(y_test) max(y_test)],'r--')
-xlabel('Actual Critical Temperature')
-ylabel('Predicted Critical Temperature')
-title('Wolfe Line Search GD')
-grid on
-residual_fixed = y_test - y_test_pred_fixed;
-residual_armijo = y_test - y_test_pred_armijo;
-residual_cg = y_test - y_test_pred_cg;
-residual_wolfe = y_test - y_test_pred_wolfe;
+residuals = {y_test-y_test_pred_fixed, ...
+    y_test-y_test_pred_armijo, ...
+    y_test-y_test_pred_cg, ...
+    y_test-y_test_pred_wolfe, ...
+    y_test-y_test_pred_bfgs, ...
+    y_test-y_test_pred_lbfgs};
 
 figure
 
-subplot(2,2,1)
-histogram(residual_fixed,30)
-xlabel('Residual')
-ylabel('Frequency')
-title('Fixed Step GD')
-grid on
+for k = 1:6
+    subplot(2,3,k)
+    histogram(residuals{k},30)
+    xlabel('Residual')
+    ylabel('Frequency')
+    title(titles{k})
+    grid on
+end
 
-subplot(2,2,2)
-histogram(residual_armijo,30)
-xlabel('Residual')
-ylabel('Frequency')
-title('Armijo Backtracking GD')
-grid on
+%% 12. Actual vs Predicted Values
 
-subplot(2,2,3)
-histogram(residual_cg,30)
-xlabel('Residual')
-ylabel('Frequency')
-title('Conjugate Gradient')
-grid on
+predictions = {y_test_pred_fixed, ...
+    y_test_pred_armijo, ...
+    y_test_pred_cg, ...
+    y_test_pred_wolfe, ...
+    y_test_pred_newton, ...
+    y_test_pred_bfgs, ...
+    y_test_pred_lbfgs};
 
-subplot(2,2,4)
-histogram(residual_wolfe,30)
-xlabel('Residual')
-ylabel('Frequency')
-title('Wolfe Line Search GD')
-grid on
+titles = {'Fixed Step GD', ...
+    'Armijo Backtracking GD', ...
+    'Conjugate Gradient', ...
+    'Wolfe Line Search GD', ...
+    'Newton Method', ...
+    'BFGS', ...
+    'L-BFGS'};
+
+figure
+
+for k = 1:7
+
+    subplot(3,3,k)
+
+    scatter(y_test,predictions{k},10,'filled')
+    hold on
+
+    plot([min(y_test) max(y_test)], ...
+        [min(y_test) max(y_test)],'r--','LineWidth',1.5)
+
+    xlabel('Actual Critical Temperature')
+    ylabel('Predicted Critical Temperature')
+    title(titles{k})
+    grid on
+
+end
+
+sgtitle('Actual vs Predicted Critical Temperature')
+
+%% 13. Residual Analysis
+
+residuals = {y_test-y_test_pred_fixed, ...
+    y_test-y_test_pred_armijo, ...
+    y_test-y_test_pred_cg, ...
+    y_test-y_test_pred_wolfe, ...
+    y_test-y_test_pred_newton, ...
+    y_test-y_test_pred_bfgs, ...
+    y_test-y_test_pred_lbfgs};
+
+figure
+
+for k = 1:7
+
+    subplot(3,3,k)
+
+    histogram(residuals{k},30)
+
+    xlabel('Residual')
+    ylabel('Frequency')
+    title(titles{k})
+    grid on
+
+end
+
+sgtitle('Residual Distribution Comparison')
+
