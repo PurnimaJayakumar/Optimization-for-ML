@@ -476,6 +476,41 @@ for k = 1:7
 end
 
 
+figure
+hold on
+
+plot(0:length(cost_history_fixed)-1, ...
+    cost_history_fixed-f_star,'LineWidth',1.5)
+
+plot(0:length(cost_history_armijo)-1, ...
+    cost_history_armijo-f_star,'LineWidth',1.5)
+
+plot(0:length(cost_history_cg)-1, ...
+    cost_history_cg-f_star,'LineWidth',1.5)
+
+plot(0:length(cost_history_wolfe)-1, ...
+    cost_history_wolfe-f_star,'LineWidth',1.5)
+
+plot(0:length(cost_history_newton)-1, ...
+    cost_history_newton-f_star,'LineWidth',1.5)
+
+plot(0:length(cost_history_bfgs)-1, ...
+    cost_history_bfgs-f_star,'LineWidth',1.5)
+
+plot(0:length(cost_history_lbfgs)-1, ...
+    cost_history_lbfgs-f_star,'LineWidth',1.5)
+
+xlabel('Iteration')
+ylabel('Objective Cost - Optimal Cost')
+title('Convergence Comparison of Optimization Methods')
+
+legend('Fixed Step GD','Armijo GD','Conjugate Gradient', ...
+    'Wolfe GD','Newton Method','BFGS','L-BFGS', ...
+    'Location','best')
+
+grid on
+hold off
+
 %% 14. Testing Time Comparison
 
 % Test-set prediction times
