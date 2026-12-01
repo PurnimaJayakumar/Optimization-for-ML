@@ -1,9 +1,14 @@
-function [opt, cost, iters, theta_history] = adam(X, y, theta0, alpha, theta_history, lambda)
+
+function [opt, cost, iters, theta_history, cost_history] = adam(X, y, theta0, alpha, theta_history, lambda)
 
 N = length(y);
 
-Ridge_Cost = @(theta) 1/(2*N)*(X*theta-y)'*(X*theta-y) + lambda/2*theta'*theta;
-Ridge_Grad = @(theta) 1/N*X'*(X*theta-y) + lambda*theta;
+Ridge_Cost = @(theta) ...
+    1/(2*N)*(X*theta-y)'*(X*theta-y) ...
+    + lambda/2*(theta(2:end)'*theta(2:end));
+
+Ridge_Grad = @(theta) ...
+    1/N*X'*(X*theta-y) + lambda*[0;theta(2:end)];
 
 beta1 = 0.9;
 beta2 = 0.999;
@@ -14,11 +19,17 @@ v = zeros(size(theta0));
 
 theta = theta0;
 
-for i = 1:10000
+% Initialize cost history
+cost_history = Ridge_Cost(theta);
+
+maxIter = 10000;
+tol = 1e-6;
+
+for i = 1:maxIter
 
     grad = Ridge_Grad(theta);
 
-    if norm(grad) < 1e-6
+    if norm(grad) < tol
         break
     end
 
@@ -36,11 +47,23 @@ for i = 1:10000
     theta = theta - alpha*m_hat./(sqrt(v_hat)+epsilon);
 
     theta_history(:,end+1) = theta;
+    cost_history(end+1) = Ridge_Cost(theta);
+
+    % Check cost reduction over the past 100 iterations
+    if length(cost_history) >= 101
+
+        cost_reduction = cost_history(end-100) - cost_history(end);
+
+        if cost_reduction < 1
+            break
+        end
+
+    end
 
 end
 
 opt = theta;
 cost = Ridge_Cost(theta);
-iters = i;
+iters = size(theta_history,2)-1;
 
 end
