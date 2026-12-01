@@ -1,6 +1,6 @@
 
-function [opt, cost, iters, theta_history, cost_history] = lbfgs(X, y, theta0, alpha, theta_history, lambda)
-
+function [opt, cost, iters, theta_history, cost_history] = lbfgs(X, y, theta0, theta_history, lambda)
+    alpha=1;
     N = length(y);
     theta = theta0;
     p = length(theta);
