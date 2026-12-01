@@ -1,5 +1,5 @@
 
-function [opt, cost, iters, theta_history] = lbfgs(X, y, theta0, alpha, theta_history, lambda)
+function [opt, cost, iters, theta_history, cost_history] = lbfgs(X, y, theta0, alpha, theta_history, lambda)
 
     N = length(y);
     theta = theta0;
@@ -7,10 +7,10 @@ function [opt, cost, iters, theta_history] = lbfgs(X, y, theta0, alpha, theta_hi
 
     Ridge_Cost = @(theta) ...
         (1/(2*N))*(X*theta-y)'*(X*theta-y) ...
-        + (lambda/2)*(theta'*theta);
+        + (lambda/2)*(theta(2:end)'*theta(2:end));
 
     Ridge_Grad = @(theta) ...
-        (1/N)*X'*(X*theta-y) + lambda*theta;
+        (1/N)*X'*(X*theta-y) + lambda*[0;theta(2:end)];
 
     % L-BFGS parameters
     m = 10;
@@ -22,6 +22,9 @@ function [opt, cost, iters, theta_history] = lbfgs(X, y, theta0, alpha, theta_hi
     c = 1e-4;
     tol = 1e-6;
     maxIter = 10000;
+
+    % Initialize cost history
+    cost_history = Ridge_Cost(theta);
 
     for i = 1:maxIter
 
@@ -118,11 +121,23 @@ function [opt, cost, iters, theta_history] = lbfgs(X, y, theta0, alpha, theta_hi
 
         theta = theta_new;
         theta_history(:,end+1) = theta;
+        cost_history(end+1) = Ridge_Cost(theta);
+
+        % Check cost reduction over the past 100 iterations
+        if length(cost_history) >= 101
+
+            cost_reduction = cost_history(end-100) - cost_history(end);
+
+            if cost_reduction < 1
+                break
+            end
+
+        end
 
     end
 
     opt = theta;
     cost = Ridge_Cost(theta);
-    iters = i;
+    iters = size(theta_history,2)-1;
 
 end
