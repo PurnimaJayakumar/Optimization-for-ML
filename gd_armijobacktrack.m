@@ -1,9 +1,9 @@
-function [opt, cost, iters, theta_history] = gd_armijobacktrack(X, y, theta0, alpha, theta_history, lambda)
+function [opt, cost, iters, theta_history] = gd_armijobacktrack(X, y, theta0, theta_history, lambda)
 
 N = length(y);
-Ridge_Cost = @(X,y,N,lambda,theta)  1/(2*N)*(X*theta-y)'*(X*theta-y) + lambda/2*theta'*theta;
-H = @(X,y,N,lambda,theta) 1/N*X'*X + lambda*eye(size(X'*X));
-Ridge_Grad = @(X,y,N,lambda,theta) 1/N*X'*(X*theta-y) + lambda*theta;
+Ridge_Cost=@(X, y, N, lambda, theta) 1/(2*N)*(X*theta-y)'*(X*theta-y)+lambda/2*(theta(2:end)'*theta(2:end));
+H=@(X, y, N, lambda, theta) 1/N*X'*X+lambda*eye(size(X'*X));
+Ridge_Grad=@(X, y, N, lambda, theta) 1/N*X'*(X*theta-y)+lambda*[0; theta(2:end)];
 
 theta = theta0;
 for i = 1:10000

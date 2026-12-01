@@ -139,7 +139,7 @@ alpha = 0.01;
 theta_history = theta0;
 
 % Train model
-[theta_opt, train_cost, iters, theta_history] = ...
+[theta_opt, train_cost, iters, theta_history, cost_history] = ...
     gd_fixed(X_train_gd, y_train, theta0, alpha, theta_history, lambda);
 
 %% 8. Predictions
@@ -176,21 +176,12 @@ Results = table( ...
 disp(Results);
 
 %% 11. Cost Convergence Plot
-
-cost_history = zeros(1,size(theta_history,2));
-
-for k = 1:size(theta_history,2) cost_history(k) = 1/(2*length(y_train))* ...
-        sum((X_train_gd*theta_history(:,k)-y_train).^2) + ...
-        lambda/2*(theta_history(:,k)'*theta_history(:,k));
-end
-
 figure;
 plot(0:length(cost_history)-1,cost_history,'LineWidth',1.5);
 xlabel('Iteration');
 ylabel('Ridge Cost');
 title('Gradient Descent Convergence');
 grid on;
-
 %% 12. Actual vs Predicted Values
 
 figure;
