@@ -256,6 +256,34 @@ tic
     lbfgs(X_train_gd,y_train,theta0,theta_history_lbfgs,lambda);
 time_lbfgs = toc;
 
+% Adam
+theta_history_adam = theta0;
+tic
+[theta_adam,cost_adam,iters_adam,theta_history_adam,cost_history_adam] = ...
+    adam(X_train_gd,y_train,theta0,alpha,theta_history_adam,lambda);
+time_adam = toc;
+
+% AdaGrad
+theta_history_adagrad = theta0;
+tic
+[theta_adagrad,cost_adagrad,iters_adagrad,theta_history_adagrad,cost_history_adagrad] = ...
+    ada_grad(X_train_gd,y_train,theta0,alpha,theta_history_adagrad,lambda);
+time_adagrad = toc;
+
+% AdaDelta
+theta_history_adadelta = theta0;
+tic
+[theta_adadelta,cost_adadelta,iters_adadelta,theta_history_adadelta,cost_history_adadelta] = ...
+    ada_delta(X_train_gd,y_train,theta0,alpha,theta_history_adadelta,lambda);
+time_adadelta = toc;
+
+% RMSProp
+theta_history_rmsprop = theta0;
+tic
+[theta_rmsprop,cost_rmsprop,iters_rmsprop,theta_history_rmsprop,cost_history_rmsprop] = ...
+    rmsprop(X_train_gd,y_train,theta0,alpha,theta_history_rmsprop,lambda);
+time_rmsprop = toc;
+
 %% 11. Predictions
 
 y_train_pred_fixed = X_train_gd*theta_fixed;
@@ -286,6 +314,22 @@ y_train_pred_lbfgs = X_train_gd*theta_lbfgs;
 y_val_pred_lbfgs = X_val_gd*theta_lbfgs;
 y_test_pred_lbfgs = X_test_gd*theta_lbfgs;
 
+y_train_pred_adam = X_train_gd*theta_adam;
+y_val_pred_adam   = X_val_gd*theta_adam;
+y_test_pred_adam  = X_test_gd*theta_adam;
+
+y_train_pred_adagrad = X_train_gd*theta_adagrad;
+y_val_pred_adagrad   = X_val_gd*theta_adagrad;
+y_test_pred_adagrad  = X_test_gd*theta_adagrad;
+
+y_train_pred_adadelta = X_train_gd*theta_adadelta;
+y_val_pred_adadelta   = X_val_gd*theta_adadelta;
+y_test_pred_adadelta  = X_test_gd*theta_adadelta;
+
+y_train_pred_rmsprop = X_train_gd*theta_rmsprop;
+y_val_pred_rmsprop   = X_val_gd*theta_rmsprop;
+y_test_pred_rmsprop  = X_test_gd*theta_rmsprop;
+
 
 
 
@@ -296,23 +340,27 @@ H_ridge = H(X_train_gd,y_train,N_train,lambda,theta_star);
 
 % Optimizer names
 Optimizer = {'Fixed Step GD'; 'Armijo GD'; 'Conjugate Gradient'; ...
-    'Wolfe GD'; 'Newton'; 'BFGS'; 'L-BFGS'};
+    'Wolfe GD'; 'Newton'; 'BFGS'; 'L-BFGS'; ...
+    'Adam'; 'AdaGrad'; 'AdaDelta'; 'RMSProp'};
 
 % Store optimizer results
 theta_all = [theta_fixed, theta_armijo, theta_cg, ...
-    theta_wolfe, theta_newton, theta_bfgs, theta_lbfgs];
+    theta_wolfe, theta_newton, theta_bfgs, theta_lbfgs, ...
+    theta_adam, theta_adagrad, theta_adadelta, theta_rmsprop];
 
 iterations = [iters_fixed; iters_armijo; iters_cg; iters_wolfe; ...
-              iters_newton; iters_bfgs; iters_lbfgs];
+              iters_newton; iters_bfgs; iters_lbfgs; ...
+              iters_adam; iters_adagrad; iters_adadelta; iters_rmsprop];
 
 training_times = [time_fixed; time_armijo; time_cg; time_wolfe; ...
-                  time_newton; time_bfgs; time_lbfgs];
+                  time_newton; time_bfgs; time_lbfgs; ...
+                  time_adam; time_adagrad; time_adadelta; time_rmsprop];
 
 % Calculate f - f* and gradient norms
-cost_gaps = zeros(7,1);
-gradient_norms = zeros(7,1);
+cost_gaps = zeros(11,1);
+gradient_norms = zeros(11,1);
 
-for i = 1:7
+for i = 1:11
 
     theta_difference = theta_all(:,i)-theta_star;
 
@@ -431,7 +479,7 @@ end
 %% 14. Testing Time Comparison
 
 % Test-set prediction times
-test_time = zeros(7,1);
+test_time = zeros(11,1);
 
 test_time(1) = timeit(@() X_test_gd*theta_fixed);
 test_time(2) = timeit(@() X_test_gd*theta_armijo);
@@ -440,6 +488,10 @@ test_time(4) = timeit(@() X_test_gd*theta_wolfe);
 test_time(5) = timeit(@() X_test_gd*theta_newton);
 test_time(6) = timeit(@() X_test_gd*theta_bfgs);
 test_time(7) = timeit(@() X_test_gd*theta_lbfgs);
+test_time(8) = timeit(@() X_test_gd*theta_adam);
+test_time(9) = timeit(@() X_test_gd*theta_adagrad);
+test_time(10) = timeit(@() X_test_gd*theta_adadelta);
+test_time(11) = timeit(@() X_test_gd*theta_rmsprop);
 
 Testing_Results = table(Optimizer,test_time, ...
     'VariableNames',{'Optimizer','Testing_Time_s'});
@@ -486,3 +538,21 @@ for k = 1:7
 end
 
 sgtitle('Actual vs Predicted Critical Temperature')
+
+
+%% 16. Adaptive Optimizers - Cost Convergence
+
+figure
+
+plot(cost_history_adam-f_star,'LineWidth',1.5)
+hold on
+plot(cost_history_adagrad-f_star,'LineWidth',1.5)
+plot(cost_history_adadelta-f_star,'LineWidth',1.5)
+plot(cost_history_rmsprop-f_star,'LineWidth',1.5)
+
+title('Adaptive Optimizers Convergence')
+xlabel('Iteration')
+ylabel('Cost Gap (f - f^*)')
+legend('Adam','AdaGrad','AdaDelta','RMSProp','Location','best')
+grid on
+hold off
