@@ -1,4 +1,6 @@
-
+clc
+clear all
+close all
 %% 1. Load Dataset
 
 data = readtable('train.csv');
@@ -80,11 +82,6 @@ fprintf('\nFeature standardization completed.\n');
 % Calculate pairwise correlation matrix
 R = corr(X_train);
 
-% Visualize correlation matrix
-figure;
-heatmap(R);
-title('Feature Correlation Matrix');
-
 %% 5. Highly Correlated Feature Pairs
 
 threshold = 0.95;
@@ -126,4 +123,104 @@ conditionNumber = cond(H);
 
 fprintf('Condition number: %.4e\n',conditionNumber);
 
+%% 7. Model Training using Fixed Step-Size Gradient Descent
 
+% Add intercept column
+X_train_gd = [ones(size(X_train,1),1), X_train];
+X_val_gd   = [ones(size(X_val,1),1), X_val];
+X_test_gd  = [ones(size(X_test,1),1), X_test];
+
+% Initial parameters
+theta0 = zeros(size(X_train_gd,2),1);
+
+% Hyperparameters
+lambda = 0.01;
+alpha = 0.01;
+theta_history = theta0;
+
+% Train model
+[theta_opt, train_cost, iters, theta_history] = ...
+    gd_fixed(X_train_gd, y_train, theta0, alpha, theta_history, lambda);
+
+%% 8. Predictions
+
+y_train_pred = X_train_gd * theta_opt;
+y_val_pred   = X_val_gd * theta_opt;
+y_test_pred  = X_test_gd * theta_opt;
+
+%% 9. Performance Evaluation (RMSE)
+
+RMSE = @(y,yp) sqrt(mean((y-yp).^2));
+
+train_RMSE = RMSE(y_train,y_train_pred);
+val_RMSE   = RMSE(y_val,y_val_pred);
+test_RMSE  = RMSE(y_test,y_test_pred);
+
+%% 10. Display Results
+
+fprintf('\n========== MODEL TRAINING RESULTS ==========\n');
+
+fprintf('\nIterations: %d\n',iters);
+fprintf('Final Training Cost: %.6f\n',train_cost);
+
+fprintf('\nOptimal Parameters:\n');
+disp(theta_opt);
+
+fprintf('\n========== PERFORMANCE METRICS ==========\n');
+
+Results = table( ...
+    [train_RMSE; val_RMSE; test_RMSE], ...
+    'VariableNames',{'RMSE'}, ...
+    'RowNames',{'Training','Validation','Testing'});
+
+disp(Results);
+
+%% 11. Cost Convergence Plot
+
+cost_history = zeros(1,size(theta_history,2));
+
+for k = 1:size(theta_history,2) cost_history(k) = 1/(2*length(y_train))* ...
+        sum((X_train_gd*theta_history(:,k)-y_train).^2) + ...
+        lambda/2*(theta_history(:,k)'*theta_history(:,k));
+end
+
+figure;
+plot(0:length(cost_history)-1,cost_history,'LineWidth',1.5);
+xlabel('Iteration');
+ylabel('Ridge Cost');
+title('Gradient Descent Convergence');
+grid on;
+
+%% 12. Actual vs Predicted Values
+
+figure;
+scatter(y_test,y_test_pred,10,'filled');
+hold on;
+
+lims = [min(y_test),max(y_test)];
+plot(lims,lims,'r--','LineWidth',1.5);
+
+xlabel('Actual Critical Temperature');
+ylabel('Predicted Critical Temperature');
+title('Actual vs Predicted (Test Dataset)');
+legend('Predictions','Ideal Prediction','Location','best');
+grid on;
+
+%% 13. Residual Analysis
+
+residuals = y_test-y_test_pred;
+
+figure;
+histogram(residuals,50);
+xlabel('Residual');
+ylabel('Frequency');
+title('Test Residual Distribution');
+grid on;
+
+figure;
+scatter(y_test_pred,residuals,10,'filled');
+yline(0,'r--');
+xlabel('Predicted Critical Temperature');
+ylabel('Residual');
+title('Residuals vs Predicted Values');
+grid on;

@@ -1,7 +1,7 @@
 function [opt, cost, iters, theta_history]=gd_fixed(X, y, theta0, alpha, theta_history, lambda)
-Ridge_Cost=@(X, y, N, lambda, theta) 1/(2*N)*(X*theta-y)'*(X*theta-y)+lambda/2*theta'*theta;
+Ridge_Cost=@(X, y, N, lambda, theta) 1/(2*N)*(X*theta-y)'*(X*theta-y)+lambda/2*(theta(2:end)'*theta(2:end));
 H=@(X, y, N, lambda, theta) 1/N*X'*X+lambda*eye(size(X'*X));
-Ridge_Grad=@(X, y, N, lambda, theta) 1/N*X'*(X*theta-y)+lambda*theta;
+Ridge_Grad=@(X, y, N, lambda, theta) 1/N*X'*(X*theta-y)+lambda*[0; theta(2:end)];
 N = length(y);
 theta = theta0;
 for i = 1:10000
