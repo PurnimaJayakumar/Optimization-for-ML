@@ -1,0 +1,19 @@
+function [opt, cost, iters, theta_history]=gd_fixed(X, y, theta0, alpha, theta_history, lambda)
+Ridge_Cost=@(X, y, N, lambda, theta) 1/(2*N)*(X*theta-y)'*(X*theta-y)+lambda/2*theta'*theta;
+H=@(X, y, N, lambda, theta) 1/N*X'*X+lambda*eye(size(X'*X));
+Ridge_Grad=@(X, y, N, lambda, theta) 1/N*X'*(X*theta-y)+lambda*theta;
+N = length(y);
+theta = theta0;
+for i = 1:10000
+    grad = Ridge_Grad(X,y,N,lambda,theta);
+    if norm(grad) < 1e-6
+        break
+    end
+    theta = theta - alpha*grad;
+    theta_history(:,end+1) = theta;
+end
+opt = theta;
+cost = Ridge_Cost(X,y,N,lambda,theta);
+iters = i;
+
+end
