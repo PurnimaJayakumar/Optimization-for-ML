@@ -485,4 +485,4 @@ for k = 1:7
 
 end
 
-sgtitle('Actual vs Predicted Critical Temperature')res
+sgtitle('Actual vs Predicted Critical Temperature')
