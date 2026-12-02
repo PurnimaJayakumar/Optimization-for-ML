@@ -13,7 +13,7 @@ function [opt, cost, iters, theta_history, cost_history] = adadelta(X, y, theta0
 
     % AdaDelta parameters
     beta = 0.9;
-    epsilon = 1e-6;
+    epsilon = 1e-8;
 
     % Moving averages of squared gradients and updates
     E_g2 = zeros(size(theta));

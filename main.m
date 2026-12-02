@@ -106,24 +106,9 @@ disp(correlatedPairs);
 fprintf('Number of highly correlated pairs: %d\n', ...
     height(correlatedPairs));
 
-%% 6. Matrix Rank and Condition Number
 
-% Calculate Hessian of unregularized least squares
-H_unreg = (X_train' * X_train)/size(X_train,1);
 
-% Matrix rank
-matrixRank = rank(X_train);
-
-fprintf('\nNumber of features: %d\n',d);
-fprintf('Matrix rank: %d\n',matrixRank);
-fprintf('Rank deficiency: %d\n',d-matrixRank);
-
-% Condition number
-conditionNumber = cond(H_unreg);
-
-fprintf('Condition number: %.4e\n',conditionNumber);
-
-%% 7. Model Training
+%% 6. Model Training
 
 X_train_gd = [ones(size(X_train,1),1), X_train];
 X_val_gd   = [ones(size(X_val,1),1), X_val];
@@ -140,6 +125,20 @@ H = @(X,y,N,lambda,theta) ...
     1/N*X'*X + lambda*diag([0;ones(size(X,2)-1,1)]);
 Ridge_Grad = @(X,y,N,lambda,theta) ...
     1/N*X'*(X*theta-y) + lambda*[0;theta(2:end)];
+
+
+%% 7. Matrix Rank and Condition Number
+
+% Calculate Hessian of unregularized least squares
+H_unreg = (X_train_gd' * X_train_gd)/N_train;
+
+% Matrix rank
+matrixRank = rank(X_train_gd);
+
+fprintf('\nNumber of parameters (including intercept): %d\n',size(X_train_gd,2))
+% Condition number of Hessian
+conditionNumber = cond(H_unreg);
+fprintf('Condition number of Hessian: %.4e\n',conditionNumber);
 
 
 %% 8. Ridge Regularization Parameter Selection - Validation RMSE
@@ -375,7 +374,7 @@ training_times = [time_fixed; time_exact; time_armijo; time_cg; ...
 cost_gaps = zeros(12,1);
 gradient_norms = zeros(12,1);
 
-for i = 1:11
+for i = 1:12
 
     theta_difference = theta_all(:,i)-theta_star;
 
@@ -401,64 +400,62 @@ disp(Optimizer_Results)
 %% 13. Cost Convergence Comparison
 
 figure
-
 subplot(3,3,1)
-plot(cost_history_fixed-f_star,'LineWidth',1.5)
+semilogy(cost_history_fixed-f_star,'LineWidth',1.5)
 title('Fixed Step GD')
 xlabel('Iteration')
-ylabel('Cost')
+ylabel('Cost Gap (f - f^*)')
 grid on
 
 subplot(3,3,2)
-plot(cost_history_exact-f_star,'LineWidth',1.5)
+semilogy(cost_history_exact-f_star,'LineWidth',1.5)
 title('Exact Line Search GD')
 xlabel('Iteration')
-ylabel('Cost - Optimal Cost')
+ylabel('Cost Gap (f - f^*)')
 grid on
 
 subplot(3,3,3)
-plot(cost_history_armijo-f_star,'LineWidth',1.5)
+semilogy(cost_history_armijo-f_star,'LineWidth',1.5)
 title('Armijo GD')
 xlabel('Iteration')
-ylabel('Cost')
+ylabel('Cost Gap (f - f^*)')
 grid on
 
 subplot(3,3,4)
-plot(cost_history_cg-f_star,'LineWidth',1.5)
+semilogy(cost_history_cg-f_star,'LineWidth',1.5)
 title('Conjugate Gradient')
 xlabel('Iteration')
-ylabel('Cost')
+ylabel('Cost Gap (f - f^*)')
 grid on
 
 subplot(3,3,5)
-plot(cost_history_wolfe-f_star,'LineWidth',1.5)
+semilogy(cost_history_wolfe-f_star,'LineWidth',1.5)
 title('Wolfe GD')
 xlabel('Iteration')
-ylabel('Cost')
+ylabel('Cost Gap (f - f^*)')
 grid on
 
 subplot(3,3,6)
-plot(cost_history_bfgs-f_star,'LineWidth',1.5)
+semilogy(cost_history_bfgs-f_star,'LineWidth',1.5)
 title('BFGS')
 xlabel('Iteration')
-ylabel('Cost')
+ylabel('Cost Gap (f - f^*)')
 grid on
 
 subplot(3,3,7)
-plot(cost_history_lbfgs-f_star,'LineWidth',1.5)
+semilogy(cost_history_lbfgs-f_star,'LineWidth',1.5)
 title('L-BFGS')
 xlabel('Iteration')
-ylabel('Cost')
+ylabel('Cost Gap (f - f^*)')
 grid on
 
 subplot(3,3,8)
 plot(cost_history_newton-f_star,'LineWidth',1.5)
-title('Newton Method')
+title('Newton Method (LINEAR NOT LOGARITHMIC')
 xlabel('Iteration')
-ylabel('Cost')
+ylabel('Cost Gap (f - f^*)')
 grid on
-
-figure
+sgtitle('Cost Convergence Comparison')
 
 predictions = {y_test_pred_fixed, y_test_pred_exact, ...
     y_test_pred_armijo, y_test_pred_cg, ...
@@ -468,7 +465,7 @@ predictions = {y_test_pred_fixed, y_test_pred_exact, ...
 titles = {'Fixed Step GD','Exact Line Search GD', ...
     'Armijo GD','Conjugate Gradient', ...
     'Wolfe GD','Newton Method','BFGS','L-BFGS'};
-
+figure
 for k = 1:8
     subplot(3,3,k)
 
