@@ -626,3 +626,799 @@ ylabel('Cost Gap (f - f^*)')
 legend('Adam','AdaGrad','AdaDelta','RMSProp','Location','best')
 grid on
 hold off
+
+function [opt, cost, iters, theta_history, cost_history] = ada_delta(X, y, theta0, alpha, theta_history, lambda)
+
+N = length(y);
+theta = theta0;
+
+Ridge_Cost = @(theta) ...
+    (1/(2*N))*(X*theta-y)'*(X*theta-y) ...
+    + (lambda/2)*(theta(2:end)'*theta(2:end));
+
+Ridge_Grad = @(theta) ...
+    (1/N)*X'*(X*theta-y) + lambda*[0;theta(2:end)];
+
+% AdaDelta parameters
+beta = 0.9;
+epsilon = 1e-8;
+
+% Moving averages of squared gradients and updates
+E_g2 = zeros(size(theta));
+E_delta2 = zeros(size(theta));
+
+maxIter = 10000;
+tol = 1e-6;
+
+cost_history = Ridge_Cost(theta);
+
+for i = 1:maxIter
+
+    grad = Ridge_Grad(theta);
+
+    if norm(grad) < tol
+        break
+    end
+
+    % Update moving average of squared gradients
+    E_g2 = beta*E_g2 + (1-beta)*(grad.^2);
+
+    % Calculate adaptive parameter updates
+    RMS_delta = sqrt(E_delta2 + epsilon);
+    RMS_grad = sqrt(E_g2 + epsilon);
+
+    delta_theta = (RMS_delta./RMS_grad).*grad;
+
+    % Update parameters
+    theta = theta - delta_theta;
+
+    % Update moving average of squared parameter updates
+    E_delta2 = beta*E_delta2 + (1-beta)*(delta_theta.^2);
+
+    theta_history(:,end+1) = theta;
+    cost_history(end+1) = Ridge_Cost(theta);
+
+    % Check cost reduction over the past 100 iterations
+    if length(cost_history) >= 101
+        cost_reduction = cost_history(end-100) - cost_history(end);
+
+        if cost_reduction < 1
+            break
+        end
+    end
+
+end
+
+opt = theta;
+cost = Ridge_Cost(theta);
+iters = size(theta_history,2)-1;
+
+end
+
+function [opt, cost, iters, theta_history, cost_history] = ada_grad(X, y, theta0, alpha, theta_history, lambda)
+
+N = length(y);
+theta = theta0;
+
+Ridge_Cost = @(theta) ...
+    (1/(2*N))*(X*theta-y)'*(X*theta-y) ...
+    + (lambda/2)*(theta(2:end)'*theta(2:end));
+
+Ridge_Grad = @(theta) ...
+    (1/N)*X'*(X*theta-y) + lambda*[0;theta(2:end)];
+
+% Accumulated squared gradients
+G = zeros(size(theta));
+
+% Small constant to avoid division by zero
+epsilon = 1e-8;
+
+maxIter = 10000;
+tol = 1e-6;
+
+cost_history = Ridge_Cost(theta);
+
+for i = 1:maxIter
+
+    grad = Ridge_Grad(theta);
+
+    if norm(grad) < tol
+        break
+    end
+
+    % Accumulate squared gradients
+    G = G + grad.^2;
+
+    % Adaptive parameter update
+    theta = theta - alpha*grad./(sqrt(G) + epsilon);
+
+    theta_history(:,end+1) = theta;
+    cost_history(end+1) = Ridge_Cost(theta);
+
+    % Check cost reduction over the past 100 iterations
+    if length(cost_history) >= 101
+        cost_reduction = cost_history(end-100) - cost_history(end);
+
+        if cost_reduction < 1
+            break
+        end
+    end
+
+end
+
+opt = theta;
+cost = Ridge_Cost(theta);
+iters = size(theta_history,2)-1;
+
+end
+
+function [opt, cost, iters, theta_history, cost_history] = adam(X, y, theta0, alpha, theta_history, lambda)
+
+N = length(y);
+
+Ridge_Cost = @(theta) ...
+    1/(2*N)*(X*theta-y)'*(X*theta-y) ...
+    + lambda/2*(theta(2:end)'*theta(2:end));
+
+Ridge_Grad = @(theta) ...
+    1/N*X'*(X*theta-y) + lambda*[0;theta(2:end)];
+
+beta1 = 0.9;
+beta2 = 0.999;
+epsilon = 1e-8;
+
+m = zeros(size(theta0));
+v = zeros(size(theta0));
+
+theta = theta0;
+
+% Initialize cost history
+cost_history = Ridge_Cost(theta);
+
+maxIter = 10000;
+tol = 1e-6;
+
+for i = 1:maxIter
+
+    grad = Ridge_Grad(theta);
+
+    if norm(grad) < tol
+        break
+    end
+
+    % First moment estimate (momentum)
+    m = beta1*m + (1-beta1)*grad;
+
+    % Second moment estimate (RMSProp-style)
+    v = beta2*v + (1-beta2)*(grad.^2);
+
+    % Bias correction
+    m_hat = m/(1-beta1^i);
+    v_hat = v/(1-beta2^i);
+
+    % Parameter update
+    theta = theta - alpha*m_hat./(sqrt(v_hat)+epsilon);
+
+    theta_history(:,end+1) = theta;
+    cost_history(end+1) = Ridge_Cost(theta);
+
+    % Check cost reduction over the past 100 iterations
+    if length(cost_history) >= 101
+
+        cost_reduction = cost_history(end-100) - cost_history(end);
+
+        if cost_reduction < 1
+            break
+        end
+
+    end
+
+end
+
+opt = theta;
+cost = Ridge_Cost(theta);
+iters = size(theta_history,2)-1;
+
+end
+function alpha = armijo_backtrack(X, y, N, lambda, theta, grad)
+Ridge_Cost = @(theta) 1/(2*N)*(X*theta-y)'*(X*theta-y) + lambda/2*theta'*theta;
+c = 1e-4;
+rho = 0.5;
+alpha = 1;
+while Ridge_Cost(theta - alpha*grad) > Ridge_Cost(theta) - c*alpha*(grad'*grad)
+    alpha = rho*alpha;
+end
+end
+
+function [opt, cost, iters, theta_history, cost_history] = bfgs(X, y, theta0, theta_history, lambda)
+    alpha=1;
+    N = length(y);
+    theta = theta0;
+    p = length(theta);
+
+    Ridge_Cost = @(theta) ...
+        (1/(2*N))*(X*theta-y)'*(X*theta-y) ...
+        + (lambda/2)*(theta(2:end)'*theta(2:end));
+
+    Ridge_Grad = @(theta) ...
+        (1/N)*X'*(X*theta-y) + lambda*[0;theta(2:end)];
+
+    % Initial inverse Hessian approximation
+    B = eye(p);
+
+    % Line search parameters
+    rho = 0.5;
+    c = 1e-4;
+    tol = 1e-6;
+    maxIter = 10000;
+
+    % Initialize cost history
+    cost_history = Ridge_Cost(theta);
+
+    for i = 1:maxIter
+
+        grad = Ridge_Grad(theta);
+
+        if norm(grad) < tol
+            break
+        end
+
+        % Search direction
+        d = -B*grad;
+
+        % Ensure descent direction
+        if grad'*d >= 0
+            B = eye(p);
+            d = -grad;
+        end
+
+        % Armijo backtracking line search
+        step = alpha;
+        J = Ridge_Cost(theta);
+
+        while Ridge_Cost(theta + step*d) > ...
+                J + c*step*(grad'*d)
+
+            step = rho*step;
+
+            if step < 1e-12
+                break
+            end
+        end
+
+        if step < 1e-12
+            break
+        end
+
+        % Update parameters
+        theta_new = theta + step*d;
+        grad_new = Ridge_Grad(theta_new);
+
+        % Calculate parameter and gradient differences
+        s = theta_new - theta;
+        z = grad_new - grad;
+
+        % Update inverse Hessian approximation
+        sy = s'*z;
+
+        if sy > 1e-12*norm(s)*norm(z)
+            I = eye(p);
+            B = (I - (s*z')/sy)*B* ...
+                (I - (z*s')/sy) + (s*s')/sy;
+        end
+
+        theta = theta_new;
+        theta_history(:,end+1) = theta;
+        cost_history(end+1) = Ridge_Cost(theta);
+
+        % Check cost reduction over the past 100 iterations
+        if length(cost_history) >= 101
+
+            cost_reduction = cost_history(end-100) - cost_history(end);
+
+            if cost_reduction < 1
+                break
+            end
+
+        end
+
+    end
+
+    opt = theta;
+    cost = Ridge_Cost(theta);
+    iters = size(theta_history,2)-1;
+
+end
+function [opt, cost, iters, theta_history, cost_history] = conjugate_gradient(X, y, theta0, theta_history, lambda)
+
+Ridge_Cost = @(X,y,N,lambda,theta) ...
+    1/(2*N)*(X*theta-y)'*(X*theta-y) ...
+    + lambda/2*(theta(2:end)'*theta(2:end));
+
+H = @(X,y,N,lambda,theta) ...
+    1/N*X'*X + lambda*diag([0;ones(size(X,2)-1,1)]);
+
+Ridge_Grad = @(X,y,N,lambda,theta) ...
+    1/N*X'*(X*theta-y) + lambda*[0;theta(2:end)];
+
+N = length(y);
+theta = theta0;
+
+hessian = H(X,y,N,lambda,theta);
+grad = Ridge_Grad(X,y,N,lambda,theta);
+
+r = -grad;
+d = r;
+
+cost_history = Ridge_Cost(X,y,N,lambda,theta);
+
+for i = 1:10000
+
+    if norm(grad) < 1e-6
+        break
+    end
+
+    alpha = (r'*r)/(d'*hessian*d);
+
+    theta = theta + alpha*d;
+
+    grad_new = Ridge_Grad(X,y,N,lambda,theta);
+    r_new = -grad_new;
+
+    beta = (r_new'*r_new)/(r'*r);
+    d = r_new + beta*d;
+
+    r = r_new;
+    grad = grad_new;
+
+    theta_history(:,end+1) = theta;
+    cost_history(end+1) = Ridge_Cost(X,y,N,lambda,theta);
+
+    % Check cost reduction over the past 100 iterations
+    if length(cost_history) >= 101
+        cost_reduction = cost_history(end-100) - cost_history(end);
+
+        if cost_reduction < 1
+            break
+        end
+    end
+
+end
+
+opt = theta;
+cost = Ridge_Cost(X,y,N,lambda,theta);
+iters = i;
+
+end
+function [opt, cost, iters, theta_history, cost_history] = gd_armijobacktrack(X, y, theta0, theta_history, lambda)
+
+N = length(y);
+Ridge_Cost=@(X, y, N, lambda, theta) 1/(2*N)*(X*theta-y)'*(X*theta-y)+lambda/2*(theta(2:end)'*theta(2:end));
+Ridge_Grad=@(X, y, N, lambda, theta) 1/N*X'*(X*theta-y)+lambda*[0; theta(2:end)];
+
+theta = theta0;
+cost_history = Ridge_Cost(X,y,N,lambda,theta);
+
+for i = 1:10000
+    grad = Ridge_Grad(X,y,N,lambda,theta);
+
+    if norm(grad) < 1e-6
+        break
+    end
+
+    alpha = armijo_backtrack(X, y, N, lambda, theta, grad);
+    theta = theta - alpha*grad;
+
+    theta_history(:,end+1) = theta;
+    cost_history(end+1) = Ridge_Cost(X,y,N,lambda,theta);
+
+    % Check cost reduction over the past 100 iterations
+    if length(cost_history) >= 101
+        cost_reduction = cost_history(end-100) - cost_history(end);
+
+        if cost_reduction < 1
+            break
+        end
+    end
+end
+
+opt = theta;
+cost = Ridge_Cost(X,y,N,lambda,theta);
+iters = i;
+
+end
+
+function [opt, cost, iters, theta_history, cost_history] = ...
+    gd_exact(X, y, theta0, theta_history, lambda)
+
+N = length(y);
+theta = theta0;
+
+% Ridge regression cost function
+Ridge_Cost = @(theta) ...
+    (1/(2*N))*(X*theta-y)'*(X*theta-y) ...
+    + (lambda/2)*(theta(2:end)'*theta(2:end));
+
+% Ridge regression gradient
+Ridge_Grad = @(theta) ...
+    (1/N)*X'*(X*theta-y) + lambda*[0;theta(2:end)];
+
+% Ridge Hessian (intercept not regularized)
+P = eye(size(X,2));
+P(1,1) = 0;
+
+H = (X'*X)/N + lambda*P;
+
+% Stopping criteria
+maxIter = 10000;
+tol = 1e-6;
+
+% Initialize cost history
+cost_history = Ridge_Cost(theta);
+
+for i = 1:maxIter
+
+    % Calculate gradient
+    grad = Ridge_Grad(theta);
+
+    % Gradient convergence check
+    if norm(grad) < tol
+        break
+    end
+
+    % Exact line search step size
+    denominator = grad'*H*grad;
+
+    if denominator <= 1e-14
+        break
+    end
+
+    alpha = (grad'*grad)/denominator;
+
+    % Update parameters
+    theta = theta-alpha*grad;
+
+    % Store parameter and cost histories
+    theta_history(:,end+1) = theta;
+    cost_history(end+1) = Ridge_Cost(theta);
+
+    % Check cost reduction over the past 100 iterations
+    if length(cost_history) >= 101
+
+        cost_reduction = cost_history(end-100)-cost_history(end);
+
+        if cost_reduction < 1
+            break
+        end
+    end
+
+end
+
+opt = theta;
+cost = Ridge_Cost(theta);
+iters = size(theta_history,2)-1;
+
+end
+function [opt, cost, iters, theta_history, cost_history] = gd_fixed(X, y, theta0, alpha, theta_history, lambda)
+
+Ridge_Cost = @(X, y, N, lambda, theta) ...
+    1/(2*N)*(X*theta-y)'*(X*theta-y) + lambda/2*(theta(2:end)'*theta(2:end));
+
+Ridge_Grad = @(X, y, N, lambda, theta) ...
+    1/N*X'*(X*theta-y) + lambda*[0; theta(2:end)];
+
+N = length(y);
+theta = theta0;
+
+cost_history = Ridge_Cost(X,y,N,lambda,theta);
+
+for i = 1:10000
+
+    grad = Ridge_Grad(X,y,N,lambda,theta);
+
+    if norm(grad) < 1e-6
+        break
+    end
+
+    theta = theta - alpha*grad;
+
+    theta_history(:,end+1) = theta;
+    cost_history(end+1) = Ridge_Cost(X,y,N,lambda,theta);
+
+    % Check cost reduction over the past 100 iterations
+    if length(cost_history) >= 101
+        cost_reduction = cost_history(end-100) - cost_history(end);
+
+        if cost_reduction < 1
+            break
+        end
+    end
+
+end
+
+opt = theta;
+cost = Ridge_Cost(X,y,N,lambda,theta);
+iters = i;
+
+end
+function [opt, cost, iters, theta_history, cost_history] = gd_wolfe(X, y, theta0, theta_history, lambda)
+
+N = length(y);
+
+Ridge_Cost = @(X, y, N, lambda, theta) ...
+    1/(2*N)*(X*theta-y)'*(X*theta-y) ...
+    + lambda/2*(theta(2:end)'*theta(2:end));
+
+Ridge_Grad = @(X, y, N, lambda, theta) ...
+    1/N*X'*(X*theta-y) + lambda*[0; theta(2:end)];
+
+theta = theta0;
+cost_history = Ridge_Cost(X,y,N,lambda,theta);
+
+for i = 1:10000
+
+    grad = Ridge_Grad(X,y,N,lambda,theta);
+
+    if norm(grad) < 1e-6
+        break
+    end
+
+    alpha = wolfe(X, y, N, lambda, theta, grad);
+
+    theta = theta - alpha*grad;
+
+    theta_history(:,end+1) = theta;
+    cost_history(end+1) = Ridge_Cost(X,y,N,lambda,theta);
+
+    % Check cost reduction over the past 100 iterations
+    if length(cost_history) >= 101
+        cost_reduction = cost_history(end-100) - cost_history(end);
+
+        if cost_reduction < 1
+            break
+        end
+    end
+
+end
+
+opt = theta;
+cost = Ridge_Cost(X,y,N,lambda,theta);
+iters = i;
+
+end
+
+function [opt, cost, iters, theta_history, cost_history] = lbfgs(X, y, theta0, theta_history, lambda)
+    alpha=1;
+    N = length(y);
+    theta = theta0;
+    p = length(theta);
+
+    Ridge_Cost = @(theta) ...
+        (1/(2*N))*(X*theta-y)'*(X*theta-y) ...
+        + (lambda/2)*(theta(2:end)'*theta(2:end));
+
+    Ridge_Grad = @(theta) ...
+        (1/N)*X'*(X*theta-y) + lambda*[0;theta(2:end)];
+
+    % L-BFGS parameters
+    m = 10;
+    S = zeros(p,m);
+    Y = zeros(p,m);
+    memory = 0;
+
+    rho = 0.5;
+    c = 1e-4;
+    tol = 1e-6;
+    maxIter = 10000;
+
+    % Initialize cost history
+    cost_history = Ridge_Cost(theta);
+
+    for i = 1:maxIter
+
+        grad = Ridge_Grad(theta);
+
+        if norm(grad) < tol
+            break
+        end
+
+        % Two-loop recursion: first loop
+        q = grad;
+        a = zeros(memory,1);
+        r_values = zeros(memory,1);
+
+        for j = memory:-1:1
+            s = S(:,j);
+            z = Y(:,j);
+
+            r_values(j) = 1/(z'*s);
+            a(j) = r_values(j)*(s'*q);
+            q = q - a(j)*z;
+        end
+
+        % Initial inverse Hessian scaling
+        if memory > 0
+            s = S(:,memory);
+            z = Y(:,memory);
+            gamma = (s'*z)/(z'*z);
+        else
+            gamma = 1;
+        end
+
+        r = gamma*q;
+
+        % Two-loop recursion: second loop
+        for j = 1:memory
+            s = S(:,j);
+            z = Y(:,j);
+
+            b = r_values(j)*(z'*r);
+            r = r + s*(a(j)-b);
+        end
+
+        % Search direction
+        d = -r;
+
+        % Ensure descent direction
+        if grad'*d >= 0
+            d = -grad;
+            memory = 0;
+        end
+
+        % Armijo backtracking line search
+        step = alpha;
+        J = Ridge_Cost(theta);
+
+        while Ridge_Cost(theta + step*d) > ...
+                J + c*step*(grad'*d)
+
+            step = rho*step;
+
+            if step < 1e-12
+                break
+            end
+        end
+
+        if step < 1e-12
+            break
+        end
+
+        % Update parameters and gradient
+        theta_new = theta + step*d;
+        grad_new = Ridge_Grad(theta_new);
+
+        s = theta_new - theta;
+        z = grad_new - grad;
+
+        % Store curvature information
+        if s'*z > 1e-12*norm(s)*norm(z)
+
+            if memory < m
+                memory = memory + 1;
+                S(:,memory) = s;
+                Y(:,memory) = z;
+            else
+                S(:,1:m-1) = S(:,2:m);
+                Y(:,1:m-1) = Y(:,2:m);
+
+                S(:,m) = s;
+                Y(:,m) = z;
+            end
+
+        end
+
+        theta = theta_new;
+        theta_history(:,end+1) = theta;
+        cost_history(end+1) = Ridge_Cost(theta);
+
+        % Check cost reduction over the past 100 iterations
+        if length(cost_history) >= 101
+
+            cost_reduction = cost_history(end-100) - cost_history(end);
+
+            if cost_reduction < 1
+                break
+            end
+
+        end
+
+    end
+
+    opt = theta;
+    cost = Ridge_Cost(theta);
+    iters = size(theta_history,2)-1;
+
+end
+
+function [opt, cost, iters, theta_history, cost_history] = rmsprop(X, y, theta0, alpha, theta_history, lambda)
+
+N = length(y);
+theta = theta0;
+
+Ridge_Cost = @(theta) ...
+    (1/(2*N))*(X*theta-y)'*(X*theta-y) ...
+    + (lambda/2)*(theta(2:end)'*theta(2:end));
+
+Ridge_Grad = @(theta) ...
+    (1/N)*X'*(X*theta-y) + lambda*[0;theta(2:end)];
+
+% RMSProp parameters
+beta = 0.9;
+epsilon = 1e-8;
+
+% Exponential moving average of squared gradients
+G = zeros(size(theta));
+
+maxIter = 10000;
+tol = 1e-6;
+
+cost_history = Ridge_Cost(theta);
+
+for i = 1:maxIter
+
+    grad = Ridge_Grad(theta);
+
+    if norm(grad) < tol
+        break
+    end
+
+    % Update moving average of squared gradients
+    G = beta*G + (1-beta)*(grad.^2);
+
+    % Update parameters
+    theta = theta - alpha*grad./(sqrt(G) + epsilon);
+
+    theta_history(:,end+1) = theta;
+    cost_history(end+1) = Ridge_Cost(theta);
+
+    % Check cost reduction over the past 100 iterations
+    if length(cost_history) >= 101
+        cost_reduction = cost_history(end-100) - cost_history(end);
+
+        if cost_reduction < 1
+            break
+        end
+    end
+
+end
+
+opt = theta;
+cost = Ridge_Cost(theta);
+iters = size(theta_history,2)-1;
+
+end
+function alpha = wolfe(X, y, N, lambda, theta, grad)
+
+Ridge_Cost = @(theta) ...
+    1/(2*N)*(X*theta-y)'*(X*theta-y) ...
+    + lambda/2*(theta(2:end)'*theta(2:end));
+
+Ridge_Grad = @(theta) ...
+    1/N*X'*(X*theta-y) + lambda*[0; theta(2:end)];
+
+c1 = 1e-4;
+c2 = 0.9;
+rho = 0.5;
+
+d = -grad;
+alpha = 1;
+
+while true
+
+    theta_new = theta + alpha*d;
+
+    armijo = Ridge_Cost(theta_new) <= ...
+        Ridge_Cost(theta) + c1*alpha*(grad'*d);
+
+    curvature = abs(Ridge_Grad(theta_new)'*d) <= ...
+        c2*abs(grad'*d);
+
+    if armijo && curvature
+        break
+    end
+
+    alpha = rho*alpha;
+
+end
+
+end

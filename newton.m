@@ -30,7 +30,7 @@ for i = 1:maxIter
     end
 
     % Newton search direction
-    d = -H\grad;
+    d = -H^-1*grad;
 
     % Parameter update
     theta_new = theta + alpha*d;

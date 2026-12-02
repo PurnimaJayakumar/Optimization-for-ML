@@ -585,3 +585,4 @@ ylabel('Cost Gap (f - f^*)')
 legend('Adam','AdaGrad','AdaDelta','RMSProp','Location','best')
 grid on
 hold off
+
