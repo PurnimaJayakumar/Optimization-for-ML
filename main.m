@@ -214,6 +214,16 @@ tic
     gd_fixed(X_train_gd,y_train,theta0,alpha,theta_history_fixed,lambda);
 time_fixed = toc;
 
+
+% Exact Line Search GD
+theta_history_exact = theta0;
+
+tic
+[theta_exact,cost_exact,iters_exact,theta_history_exact,cost_history_exact] = ...
+    gd_exact(X_train_gd,y_train,theta0,theta_history_exact,lambda);
+time_exact = toc;
+
+
 % Armijo GD
 theta_history_armijo = theta0;
 tic
@@ -290,6 +300,10 @@ y_train_pred_fixed = X_train_gd*theta_fixed;
 y_val_pred_fixed   = X_val_gd*theta_fixed;
 y_test_pred_fixed  = X_test_gd*theta_fixed;
 
+y_train_pred_exact = X_train_gd*theta_exact;
+y_val_pred_exact   = X_val_gd*theta_exact;
+y_test_pred_exact  = X_test_gd*theta_exact;
+
 y_train_pred_armijo = X_train_gd*theta_armijo;
 y_val_pred_armijo   = X_val_gd*theta_armijo;
 y_test_pred_armijo  = X_test_gd*theta_armijo;
@@ -339,26 +353,27 @@ y_test_pred_rmsprop  = X_test_gd*theta_rmsprop;
 H_ridge = H(X_train_gd,y_train,N_train,lambda,theta_star);
 
 % Optimizer names
-Optimizer = {'Fixed Step GD'; 'Armijo GD'; 'Conjugate Gradient'; ...
-    'Wolfe GD'; 'Newton'; 'BFGS'; 'L-BFGS'; ...
+Optimizer = {'Fixed Step GD'; 'Exact Line Search GD'; 'Armijo GD';...
+    'Conjugate Gradient'; 'Wolfe GD'; ...
+    'Newton'; 'BFGS'; 'L-BFGS'; ...
     'Adam'; 'AdaGrad'; 'AdaDelta'; 'RMSProp'};
 
 % Store optimizer results
-theta_all = [theta_fixed, theta_armijo, theta_cg, ...
+theta_all = [theta_fixed, theta_exact, theta_armijo, theta_cg, ...
     theta_wolfe, theta_newton, theta_bfgs, theta_lbfgs, ...
     theta_adam, theta_adagrad, theta_adadelta, theta_rmsprop];
 
-iterations = [iters_fixed; iters_armijo; iters_cg; iters_wolfe; ...
-              iters_newton; iters_bfgs; iters_lbfgs; ...
-              iters_adam; iters_adagrad; iters_adadelta; iters_rmsprop];
+iterations = [iters_fixed; iters_exact; iters_armijo; iters_cg; ...
+    iters_wolfe; iters_newton; iters_bfgs; iters_lbfgs; ...
+    iters_adam; iters_adagrad; iters_adadelta; iters_rmsprop];
 
-training_times = [time_fixed; time_armijo; time_cg; time_wolfe; ...
-                  time_newton; time_bfgs; time_lbfgs; ...
-                  time_adam; time_adagrad; time_adadelta; time_rmsprop];
+training_times = [time_fixed; time_exact; time_armijo; time_cg; ...
+    time_wolfe; time_newton; time_bfgs; time_lbfgs; ...
+    time_adam; time_adagrad; time_adadelta; time_rmsprop];
 
 % Calculate f - f* and gradient norms
-cost_gaps = zeros(11,1);
-gradient_norms = zeros(11,1);
+cost_gaps = zeros(12,1);
+gradient_norms = zeros(12,1);
 
 for i = 1:11
 
@@ -395,41 +410,48 @@ ylabel('Cost')
 grid on
 
 subplot(3,3,2)
+plot(cost_history_exact-f_star,'LineWidth',1.5)
+title('Exact Line Search GD')
+xlabel('Iteration')
+ylabel('Cost - Optimal Cost')
+grid on
+
+subplot(3,3,3)
 plot(cost_history_armijo-f_star,'LineWidth',1.5)
 title('Armijo GD')
 xlabel('Iteration')
 ylabel('Cost')
 grid on
 
-subplot(3,3,3)
+subplot(3,3,4)
 plot(cost_history_cg-f_star,'LineWidth',1.5)
 title('Conjugate Gradient')
 xlabel('Iteration')
 ylabel('Cost')
 grid on
 
-subplot(3,3,4)
+subplot(3,3,5)
 plot(cost_history_wolfe-f_star,'LineWidth',1.5)
 title('Wolfe GD')
 xlabel('Iteration')
 ylabel('Cost')
 grid on
 
-subplot(3,3,5)
+subplot(3,3,6)
 plot(cost_history_bfgs-f_star,'LineWidth',1.5)
 title('BFGS')
 xlabel('Iteration')
 ylabel('Cost')
 grid on
 
-subplot(3,3,6)
+subplot(3,3,7)
 plot(cost_history_lbfgs-f_star,'LineWidth',1.5)
 title('L-BFGS')
 xlabel('Iteration')
 ylabel('Cost')
 grid on
 
-subplot(3,3,7)
+subplot(3,3,8)
 plot(cost_history_newton-f_star,'LineWidth',1.5)
 title('Newton Method')
 xlabel('Iteration')
@@ -438,25 +460,35 @@ grid on
 
 figure
 
-predictions = {y_test_pred_fixed,y_test_pred_armijo,y_test_pred_cg, ...
-    y_test_pred_wolfe,y_test_pred_newton,y_test_pred_bfgs,y_test_pred_lbfgs};
+predictions = {y_test_pred_fixed, y_test_pred_exact, ...
+    y_test_pred_armijo, y_test_pred_cg, ...
+    y_test_pred_wolfe, y_test_pred_newton, ...
+    y_test_pred_bfgs, y_test_pred_lbfgs};
 
-titles = {'Fixed Step GD','Armijo GD','Conjugate Gradient', ...
-    'Wolfe GD','Newton','BFGS','L-BFGS'};
+titles = {'Fixed Step GD','Exact Line Search GD', ...
+    'Armijo GD','Conjugate Gradient', ...
+    'Wolfe GD','Newton Method','BFGS','L-BFGS'};
 
-for k = 1:7
+for k = 1:8
     subplot(3,3,k)
+
     scatter(y_test,predictions{k},10,'filled')
     hold on
+
     plot([min(y_test) max(y_test)], ...
-        [min(y_test) max(y_test)],'r--')
+        [min(y_test) max(y_test)],'r--','LineWidth',1.2)
+
     xlabel('Actual Critical Temperature')
     ylabel('Predicted Critical Temperature')
     title(titles{k})
     grid on
 end
 
-residuals = {y_test-y_test_pred_fixed, ...
+sgtitle('Actual vs Predicted Critical Temperature')
+
+residuals = { ...
+    y_test-y_test_pred_fixed, ...
+    y_test-y_test_pred_exact, ...
     y_test-y_test_pred_armijo, ...
     y_test-y_test_pred_cg, ...
     y_test-y_test_pred_wolfe, ...
@@ -466,67 +498,77 @@ residuals = {y_test-y_test_pred_fixed, ...
 
 figure
 
-for k = 1:7
+for k = 1:8
     subplot(3,3,k)
+
     histogram(residuals{k},30)
+
     xlabel('Residual')
     ylabel('Frequency')
     title(titles{k})
     grid on
 end
 
+sgtitle('Residual Distribution of Optimization Methods')
+
 
 figure
 hold on
 
 plot(0:length(cost_history_fixed)-1, ...
-    cost_history_fixed-f_star,'LineWidth',1.5)
+    max(cost_history_fixed-f_star,eps),'LineWidth',1.5)
+
+plot(0:length(cost_history_exact)-1, ...
+    max(cost_history_exact-f_star,eps),'LineWidth',1.5)
 
 plot(0:length(cost_history_armijo)-1, ...
-    cost_history_armijo-f_star,'LineWidth',1.5)
+    max(cost_history_armijo-f_star,eps),'LineWidth',1.5)
 
 plot(0:length(cost_history_cg)-1, ...
-    cost_history_cg-f_star,'LineWidth',1.5)
+    max(cost_history_cg-f_star,eps),'LineWidth',1.5)
 
 plot(0:length(cost_history_wolfe)-1, ...
-    cost_history_wolfe-f_star,'LineWidth',1.5)
+    max(cost_history_wolfe-f_star,eps),'LineWidth',1.5)
 
 plot(0:length(cost_history_newton)-1, ...
-    cost_history_newton-f_star,'LineWidth',1.5)
+    max(cost_history_newton-f_star,eps),'LineWidth',1.5)
 
 plot(0:length(cost_history_bfgs)-1, ...
-    cost_history_bfgs-f_star,'LineWidth',1.5)
+    max(cost_history_bfgs-f_star,eps),'LineWidth',1.5)
 
 plot(0:length(cost_history_lbfgs)-1, ...
-    cost_history_lbfgs-f_star,'LineWidth',1.5)
+    max(cost_history_lbfgs-f_star,eps),'LineWidth',1.5)
+
+set(gca,'YScale','log')
 
 xlabel('Iteration')
 ylabel('Objective Cost - Optimal Cost')
 title('Convergence Comparison of Optimization Methods')
 
-legend('Fixed Step GD','Armijo GD','Conjugate Gradient', ...
-    'Wolfe GD','Newton Method','BFGS','L-BFGS', ...
+legend('Fixed Step GD','Exact Line Search GD', ...
+    'Armijo GD','Conjugate Gradient','Wolfe GD', ...
+    'Newton Method','BFGS','L-BFGS', ...
     'Location','best')
 
 grid on
 hold off
-
 %% 14. Testing Time Comparison
 
 % Test-set prediction times
-test_time = zeros(11,1);
+test_time = zeros(12,1);
 
 test_time(1) = timeit(@() X_test_gd*theta_fixed);
-test_time(2) = timeit(@() X_test_gd*theta_armijo);
-test_time(3) = timeit(@() X_test_gd*theta_cg);
-test_time(4) = timeit(@() X_test_gd*theta_wolfe);
-test_time(5) = timeit(@() X_test_gd*theta_newton);
-test_time(6) = timeit(@() X_test_gd*theta_bfgs);
-test_time(7) = timeit(@() X_test_gd*theta_lbfgs);
-test_time(8) = timeit(@() X_test_gd*theta_adam);
-test_time(9) = timeit(@() X_test_gd*theta_adagrad);
-test_time(10) = timeit(@() X_test_gd*theta_adadelta);
-test_time(11) = timeit(@() X_test_gd*theta_rmsprop);
+test_time(2) = timeit(@() X_test_gd*theta_exact);
+test_time(3) = timeit(@() X_test_gd*theta_armijo);
+test_time(4) = timeit(@() X_test_gd*theta_cg);
+test_time(5) = timeit(@() X_test_gd*theta_wolfe);
+test_time(6) = timeit(@() X_test_gd*theta_newton);
+test_time(7) = timeit(@() X_test_gd*theta_bfgs);
+test_time(8) = timeit(@() X_test_gd*theta_lbfgs);
+test_time(9) = timeit(@() X_test_gd*theta_adam);
+test_time(10) = timeit(@() X_test_gd*theta_adagrad);
+test_time(11) = timeit(@() X_test_gd*theta_adadelta);
+test_time(12) = timeit(@() X_test_gd*theta_rmsprop);
 
 Testing_Results = table(Optimizer,test_time, ...
     'VariableNames',{'Optimizer','Testing_Time_s'});
@@ -538,6 +580,7 @@ disp(Testing_Results)
 %% 15. Actual vs Predicted Values
 
 predictions = {y_test_pred_fixed, ...
+    y_test_pred_exact, ...
     y_test_pred_armijo, ...
     y_test_pred_cg, ...
     y_test_pred_wolfe, ...
@@ -546,6 +589,7 @@ predictions = {y_test_pred_fixed, ...
     y_test_pred_lbfgs};
 
 titles = {'Fixed Step GD', ...
+    'Exact Line Search GD', ...
     'Armijo Backtracking GD', ...
     'Conjugate Gradient', ...
     'Wolfe Line Search GD', ...
@@ -554,22 +598,16 @@ titles = {'Fixed Step GD', ...
     'L-BFGS'};
 
 figure
-
-for k = 1:7
-
+for k = 1:8
     subplot(3,3,k)
-
     scatter(y_test,predictions{k},10,'filled')
     hold on
-
     plot([min(y_test) max(y_test)], ...
-        [min(y_test) max(y_test)],'r--','LineWidth',1.5)
-
+        [min(y_test) max(y_test)],'r--')
     xlabel('Actual Critical Temperature')
     ylabel('Predicted Critical Temperature')
     title(titles{k})
     grid on
-
 end
 
 sgtitle('Actual vs Predicted Critical Temperature')
