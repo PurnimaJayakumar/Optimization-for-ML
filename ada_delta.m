@@ -1,5 +1,5 @@
 
-function [opt, cost, iters, theta_history, cost_history] = adadelta(X, y, theta0, alpha, theta_history, lambda)
+function [opt, cost, iters, theta_history, cost_history] = ada_delta(X, y, theta0, alpha, theta_history, lambda)
 
     N = length(y);
     theta = theta0;
